@@ -239,10 +239,13 @@ server <- function(input, output, session) {
     tryCatch({
       # Define bounding box (approximate)
       delta <- zoom_km / 111  # rough conversion km to degrees
-      bbox <- st_bbox(c(xmin = lon - delta, xmax = lon + delta,
-                       ymin = lat - delta, ymax = lat + delta),
-                     crs = 4326)
-      bbox_sf <- st_as_sfc(bbox)
+
+      # Create proper bounding box
+      bbox_coords <- c(xmin = lon - delta, xmax = lon + delta,
+                      ymin = lat - delta, ymax = lat + delta)
+      class(bbox_coords) <- "bbox"
+      attr(bbox_coords, "crs") <- st_crs(4326)
+      bbox_sf <- st_as_sfc(bbox_coords)
 
       # Get elevation data
       elev <- get_elev_raster(bbox_sf, z = 10, src = "aws")
