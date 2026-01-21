@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>3D Terrain Explorer - Mobile</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+            background: #000;
+            touch-action: none;
+        }
+
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 15px;
+            color: white;
+            z-index: 10;
+            max-height: 85vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #controls.collapsed {
+            max-height: 60px;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .toggle-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .control-group {
+            margin: 12px 0;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 5px;
+            opacity: 0.9;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 30px;
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        input[type="range"]::-webkit-slider-track {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4CAF50;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-top: -7px;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background: #4CAF50;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:active {
+            background: #45a049;
+        }
+
+        .value-display {
+            display: inline-block;
+            float: right;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 10px;
+            border-radius: 10px;
+            color: white;
+            font-size: 12px;
+            text-align: center;
+            z-index: 10;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="controls" class="collapsed">
+            <h1>
+                🏔️ 3D Terrain Explorer
+                <button class="toggle-btn" onclick="toggleControls()">▼</button>
+            </h1>
+
+            <div class="control-group">
+                <label>Color Theme <span class="value-display" id="colorValue">Terrain</span></label>
+                <select id="colorScheme" onchange="updateColorScheme()">
+                    <option value="terrain">Terrain</option>
+                    <option value="ocean">Ocean</option>
+                    <option value="desert">Desert</option>
+                    <option value="volcanic">Volcanic</option>
+                    <option value="arctic">Arctic</option>
+                    <option value="rainbow">Rainbow</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Height <span class="value-display" id="heightValue">50</span></label>
+                <input type="range" id="height" min="10" max="100" value="50" oninput="updateHeight(this.value)">
+            </div>
+
+            <div class="control-group">
+                <label>Roughness <span class="value-display" id="roughnessValue">5</span></label>
+                <input type="range" id="roughness" min="1" max="10" value="5" oninput="updateRoughness(this.value)">
+            </div>
+
+            <div class="control-group">
+                <label>Detail <span class="value-display" id="detailValue">128</span></label>
+                <select id="detail" onchange="updateDetail()">
+                    <option value="64">Low (64×64)</option>
+                    <option value="128" selected>Medium (128×128)</option>
+                    <option value="256">High (256×256)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Wireframe</label>
+                <button onclick="toggleWireframe()">Toggle Wireframe</button>
+            </div>
+
+            <div class="control-group">
+                <button onclick="generateNewTerrain()">🎲 Generate New Terrain</button>
+            </div>
+        </div>
+
+        <div id="info">
+            👆 Swipe to rotate • 🤏 Pinch to zoom • Tap settings to expand
+        </div>
+
+        <div class="loading" id="loading">Loading 3D Engine...</div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        let scene, camera, renderer, terrain, controls;
+        let heightScale = 50;
+        let roughness = 5;
+        let resolution = 128;
+        let colorScheme = 'terrain';
+        let wireframeEnabled = false;
+
+        // Color schemes
+        const colorSchemes = {
+            terrain: [
+                { stop: 0.0, color: new THREE.Color(0x2E5266) },  // Deep water
+                { stop: 0.3, color: new THREE.Color(0x6E9887) },  // Shallow water
+                { stop: 0.35, color: new THREE.Color(0xD4B483) }, // Beach
+                { stop: 0.5, color: new THREE.Color(0x8FBC8F) },  // Grass
+                { stop: 0.7, color: new THREE.Color(0x556B2F) },  // Forest
+                { stop: 0.85, color: new THREE.Color(0x8B7355) }, // Mountain
+                { stop: 1.0, color: new THREE.Color(0xFFFFFF) }   // Snow
+            ],
+            ocean: [
+                { stop: 0.0, color: new THREE.Color(0x001f3f) },
+                { stop: 0.5, color: new THREE.Color(0x0074D9) },
+                { stop: 0.7, color: new THREE.Color(0x39CCCC) },
+                { stop: 1.0, color: new THREE.Color(0x7FDBFF) }
+            ],
+            desert: [
+                { stop: 0.0, color: new THREE.Color(0x8B4513) },
+                { stop: 0.3, color: new THREE.Color(0xD2691E) },
+                { stop: 0.6, color: new THREE.Color(0xF4A460) },
+                { stop: 1.0, color: new THREE.Color(0xFFE4B5) }
+            ],
+            volcanic: [
+                { stop: 0.0, color: new THREE.Color(0x1a1a1a) },
+                { stop: 0.4, color: new THREE.Color(0x4a4a4a) },
+                { stop: 0.7, color: new THREE.Color(0xFF4500) },
+                { stop: 1.0, color: new THREE.Color(0xFFD700) }
+            ],
+            arctic: [
+                { stop: 0.0, color: new THREE.Color(0x4682B4) },
+                { stop: 0.3, color: new THREE.Color(0x87CEEB) },
+                { stop: 0.6, color: new THREE.Color(0xE0FFFF) },
+                { stop: 1.0, color: new THREE.Color(0xFFFFFF) }
+            ],
+            rainbow: [
+                { stop: 0.0, color: new THREE.Color(0x9400D3) },
+                { stop: 0.2, color: new THREE.Color(0x4B0082) },
+                { stop: 0.4, color: new THREE.Color(0x0000FF) },
+                { stop: 0.6, color: new THREE.Color(0x00FF00) },
+                { stop: 0.8, color: new THREE.Color(0xFFFF00) },
+                { stop: 1.0, color: new THREE.Color(0xFF0000) }
+            ]
+        };
+
+        function init() {
+            const container = document.getElementById('container');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 100, 500);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(0, 80, 120);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 50;
+            controls.maxDistance = 300;
+            controls.maxPolarAngle = Math.PI / 2.1;
+            controls.touches = {
+                ONE: THREE.TOUCH.ROTATE,
+                TWO: THREE.TOUCH.DOLLY_PAN
+            };
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 100, 50);
+            scene.add(directionalLight);
+
+            // Generate terrain
+            generateTerrain();
+
+            // Handle resize
+            window.addEventListener('resize', onWindowResize);
+
+            // Hide loading
+            document.getElementById('loading').style.display = 'none';
+
+            // Start animation
+            animate();
+        }
+
+        function generateTerrain() {
+            // Remove old terrain
+            if (terrain) {
+                scene.remove(terrain);
+                terrain.geometry.dispose();
+                terrain.material.dispose();
+            }
+
+            const size = resolution;
+            const geometry = new THREE.PlaneGeometry(200, 200, size - 1, size - 1);
+
+            // Generate height map using Diamond-Square algorithm
+            const heights = generateHeightMap(size, roughness);
+
+            // Apply heights to geometry
+            const positions = geometry.attributes.position.array;
+            let minHeight = Infinity;
+            let maxHeight = -Infinity;
+
+            for (let i = 0; i < positions.length; i += 3) {
+                const height = heights[i / 3] * heightScale;
+                positions[i + 2] = height;
+                minHeight = Math.min(minHeight, height);
+                maxHeight = Math.max(maxHeight, height);
+            }
+
+            geometry.computeVertexNormals();
+
+            // Color vertices based on height
+            const colors = new Float32Array(positions.length);
+            const scheme = colorSchemes[colorScheme];
+
+            for (let i = 0; i < positions.length; i += 3) {
+                const height = positions[i + 2];
+                const normalized = (height - minHeight) / (maxHeight - minHeight);
+                const color = getColorForHeight(normalized, scheme);
+
+                colors[i] = color.r;
+                colors[i + 1] = color.g;
+                colors[i + 2] = color.b;
+            }
+
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Create material
+            const material = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                flatShading: false,
+                wireframe: wireframeEnabled
+            });
+
+            // Create mesh
+            terrain = new THREE.Mesh(geometry, material);
+            terrain.rotation.x = -Math.PI / 2;
+            scene.add(terrain);
+        }
+
+        function generateHeightMap(size, roughness) {
+            const heights = new Float32Array(size * size);
+
+            // Initialize corners
+            heights[0] = Math.random();
+            heights[size - 1] = Math.random();
+            heights[size * (size - 1)] = Math.random();
+            heights[size * size - 1] = Math.random();
+
+            // Diamond-square algorithm
+            let stepSize = size - 1;
+            let scale = roughness;
+
+            while (stepSize > 1) {
+                const halfStep = stepSize / 2;
+
+                // Diamond step
+                for (let y = halfStep; y < size; y += stepSize) {
+                    for (let x = halfStep; x < size; x += stepSize) {
+                        const avg = (
+                            heights[(y - halfStep) * size + (x - halfStep)] +
+                            heights[(y - halfStep) * size + (x + halfStep)] +
+                            heights[(y + halfStep) * size + (x - halfStep)] +
+                            heights[(y + halfStep) * size + (x + halfStep)]
+                        ) / 4;
+                        heights[y * size + x] = avg + (Math.random() - 0.5) * scale;
+                    }
+                }
+
+                // Square step
+                for (let y = 0; y < size; y += halfStep) {
+                    for (let x = (y + halfStep) % stepSize; x < size; x += stepSize) {
+                        let sum = 0;
+                        let count = 0;
+
+                        if (y >= halfStep) { sum += heights[(y - halfStep) * size + x]; count++; }
+                        if (y + halfStep < size) { sum += heights[(y + halfStep) * size + x]; count++; }
+                        if (x >= halfStep) { sum += heights[y * size + (x - halfStep)]; count++; }
+                        if (x + halfStep < size) { sum += heights[y * size + (x + halfStep)]; count++; }
+
+                        heights[y * size + x] = sum / count + (Math.random() - 0.5) * scale;
+                    }
+                }
+
+                stepSize /= 2;
+                scale *= 0.5;
+            }
+
+            return heights;
+        }
+
+        function getColorForHeight(normalized, scheme) {
+            for (let i = 0; i < scheme.length - 1; i++) {
+                const current = scheme[i];
+                const next = scheme[i + 1];
+
+                if (normalized >= current.stop && normalized <= next.stop) {
+                    const localT = (normalized - current.stop) / (next.stop - current.stop);
+                    return new THREE.Color().lerpColors(current.color, next.color, localT);
+                }
+            }
+            return scheme[scheme.length - 1].color;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Control functions
+        window.updateHeight = function(value) {
+            heightScale = parseFloat(value);
+            document.getElementById('heightValue').textContent = value;
+            generateTerrain();
+        };
+
+        window.updateRoughness = function(value) {
+            roughness = parseFloat(value);
+            document.getElementById('roughnessValue').textContent = value;
+        };
+
+        window.updateDetail = function() {
+            const select = document.getElementById('detail');
+            resolution = parseInt(select.value);
+            document.getElementById('detailValue').textContent = select.options[select.selectedIndex].text;
+        };
+
+        window.updateColorScheme = function() {
+            const select = document.getElementById('colorScheme');
+            colorScheme = select.value;
+            document.getElementById('colorValue').textContent = select.options[select.selectedIndex].text;
+            generateTerrain();
+        };
+
+        window.toggleWireframe = function() {
+            wireframeEnabled = !wireframeEnabled;
+            if (terrain) {
+                terrain.material.wireframe = wireframeEnabled;
+            }
+        };
+
+        window.generateNewTerrain = function() {
+            generateTerrain();
+        };
+
+        window.toggleControls = function() {
+            const controls = document.getElementById('controls');
+            controls.classList.toggle('collapsed');
+            const btn = controls.querySelector('.toggle-btn');
+            btn.textContent = controls.classList.contains('collapsed') ? '▼' : '▲';
+        };
+
+        // Start the app
+        init();
+    </script>
+</body>
+</html>
