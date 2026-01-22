@@ -240,17 +240,17 @@ server <- function(input, output, session) {
       # Define bounding box (approximate)
       delta <- zoom_km / 111  # rough conversion km to degrees
 
-      # Create corner points as a data frame
-      corners <- data.frame(
-        x = c(lon - delta, lon + delta, lon + delta, lon - delta),
-        y = c(lat - delta, lat - delta, lat + delta, lat + delta)
-      )
+      # Create a proper bounding box and convert to an sfc (polygon) object
+      bbox <- st_bbox(c(xmin = lon - delta,
+                        xmax = lon + delta,
+                        ymin = lat - delta,
+                        ymax = lat + delta),
+                      crs = st_crs(4326))
 
-      # Convert to sf points
-      bbox_sf <- st_as_sf(corners, coords = c("x", "y"), crs = 4326)
+      bbox_sf <- st_as_sfc(bbox)
 
-      # Get elevation data
-      elev <- get_elev_raster(locations = bbox_sf, z = 10, src = "aws")
+      # Download data with clip="bbox" to ensure you get the exact area
+      elev <- get_elev_raster(locations = bbox_sf, z = 10, src = "aws", clip = "bbox")
       elev_matrix <- raster_to_matrix(elev)
 
       # Store elevation data
